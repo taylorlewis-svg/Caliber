@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Caliber">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Caliber</title>
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header id="top"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg><span>Caliber</span></div><span class="ver" id="ver"></span></header>
+<main id="view"><p class="empty">Loading your log...</p></main>
+<nav id="tabs">
+<button data-act="tab" data-t="today"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Today</button>
+<button data-act="tab" data-t="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</button>
+<button data-act="tab" data-t="recipes"><svg viewBox="0 0 24 24"><path d="M5 11h14a7 7 0 0 1-14 0zM8 21h8M12 3v4M8 5l1 2M16 5l-1 2"/></svg>Recipes</button>
+<button data-act="tab" data-t="setup"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Setup</button>
+</nav>
+<div id="sheetWrap" data-act="closeBg"><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast"><span></span><button data-act="undo">Undo</button></div>
+<input type="file" id="restoreFile" accept="application/json,.json" hidden>
+<script src="app.js"></script>
+</body></html>
