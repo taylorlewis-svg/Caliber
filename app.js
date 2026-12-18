@@ -1,9 +1,10 @@
 {
-  /* Caliber: personal calorie and nutrient tracker.
-     Data lives on this device (localStorage key 'caliber'); Setup > Backup saves a copy.
+  /* Summit (formerly Caliber): personal calorie and nutrient tracker.
+     Data lives on this device (localStorage key 'summit', read from 'caliber' if missing); Setup > Backup saves a copy.
      For each version: bump VER, add a PATCH entry and bump the cache name in sw.js. */
-  const VER = '0.2.1';
+  const VER = '0.3';
   const PATCH = [
+    ['0.3', 'Caliber is now Summit, with a new trail arch logo.'],
     ['0.2.1', 'New Ridgeline logo and app icon.'],
     ['0.2', 'Cook this: log a recipe the way you actually made it, as a dated batch. Six themes (Pine is the new default). Protein, carbs and fat up top. Test key button and clearer search errors.'],
     ['0.1', 'First build: Today log by meal, food search (USDA), barcode scanning (USDA + Open Food Facts), custom foods, recipes, saved meals, month history and goals.']
@@ -78,7 +79,7 @@
   const SLN = Object.fromEntries(SLOTS);
 
   /* ---------- state ---------- */
-  const KEY = 'caliber';
+  const KEY = 'summit';
   const fresh = () => ({
     v: 1,
     settings: { kcal: 2000, mode: 'pct', pct: { pro: 30, carb: 40, fat: 30 }, g: { pro: 150, carb: 200, fat: 67 }, fib: 28, key: '', theme: 'pine' },
@@ -86,7 +87,7 @@
     foods: {}, recipes: {}, meals: {}, log: {}
   });
   let S;
-  try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+  try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caliber')) || fresh(); } catch (e) { S = fresh(); }
   {
     const f = fresh();
     S.settings = Object.assign(f.settings, S.settings || {});
@@ -495,7 +496,7 @@
     h += `<h2>Food database</h2><div class="card"><label class="f"><span>USDA API key</span><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Using the shared demo key" data-f="key" value="${esc(s.key)}"></label><div class="row" style="margin:-2px 0 10px"><button class="btn sm" data-act="testKey">Test key</button></div><p class="keyres" id="keyRes"></p><p class="hint">Search and barcode lookups use the free USDA FoodData Central database, with Open Food Facts as a backup for barcodes. The shared demo key only allows a few searches an hour. Get your own free key at <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov</a> and paste it here.</p></div>`;
     const nDays = Object.keys(S.log).filter(dayHas).length;
     h += `<h2>Your data</h2><div class="card"><p class="sm mute">Saved on this phone only: ${nDays} logged day${nDays === 1 ? '' : 's'}, ${Object.keys(S.foods).length} foods, ${Object.keys(S.recipes).length} recipes, ${Object.keys(S.meals).length} meals.</p><div class="grid2"><button class="btn" data-act="backup">Save backup</button><button class="btn" data-act="restore">Restore backup</button></div></div>`;
-    h += `<h2>About</h2><div class="card"><p><b>Caliber v${VER}</b></p>${PATCH.slice().reverse().map(([v, t]) => `<p class="sm"><b>${v}</b> <span class="mute">${esc(t)}</span></p>`).join('')}<p class="sm mute" style="margin:8px 0 0">Coming later: ${LATER.join(', ').toLowerCase()}.</p></div>`;
+    h += `<h2>About</h2><div class="card"><p><b>Summit v${VER}</b></p>${PATCH.slice().reverse().map(([v, t]) => `<p class="sm"><b>${v}</b> <span class="mute">${esc(t)}</span></p>`).join('')}<p class="sm mute" style="margin:8px 0 0">Coming later: ${LATER.join(', ').toLowerCase()}.</p></div>`;
     return h;
   }
 
@@ -1014,7 +1015,7 @@
     backup: () => {
       const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'caliber-backup-' + today() + '.json';
+      a.download = 'summit-backup-' + today() + '.json';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     },
@@ -1087,7 +1088,7 @@
       S.settings = Object.assign(fresh().settings, d.settings);
       save(); render();
       toast('Backup restored', u);
-    } catch (e) { toast('That file is not a Caliber backup.'); }
+    } catch (e) { toast('That file is not a Summit backup.'); }
   });
   // roll the Today view over at midnight if the app stays open
   let lastDay = today();
@@ -1101,5 +1102,5 @@
   $('#ver').textContent = 'v' + VER;
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__caliber = { S: () => S, fromUSDA, fromOFF, lookupBarcode, searchUSDA };
+  window.__summit = { S: () => S, fromUSDA, fromOFF, lookupBarcode, searchUSDA };
 }

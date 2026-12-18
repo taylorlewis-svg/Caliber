@@ -1,4 +1,4 @@
-/* Caliber: a clean white-and-blue food log. One phone column, sticky header, 4-tab bar, sheets for pickers. */
+/* Summit: a clean, mountain-themed food log. One phone column, sticky header, 4-tab bar, sheets for pickers. */
 :root {
   color-scheme: light;
   /* Pine (default) */
@@ -223,7 +223,8 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var
 #toast button[hidden] { display: none; }
 
 /* brand mark */
-.brand svg.mk { width: 28px; height: 28px; fill: none; stroke: var(--blue); stroke-width: 9; stroke-linejoin: round; stroke-linecap: round; }
+.brand svg.mk { width: 28px; height: 28px; fill: none; stroke: var(--blue); stroke-width: 8; stroke-linejoin: miter; }
+.brand span { text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: 17px; }
 
 /* themes picker */
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
