@@ -223,7 +223,7 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var
 #toast button[hidden] { display: none; }
 
 /* brand mark */
-.brand svg.mk { width: 26px; height: 26px; fill: var(--blue); stroke: none; }
+.brand svg.mk { width: 28px; height: 28px; fill: none; stroke: var(--blue); stroke-width: 9; stroke-linejoin: round; stroke-linecap: round; }
 
 /* themes picker */
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
