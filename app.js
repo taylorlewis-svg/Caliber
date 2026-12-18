@@ -2,8 +2,9 @@
   /* Summit (formerly Caliber): personal calorie and nutrient tracker.
      Data lives on this device (localStorage key 'summit', read from 'caliber' if missing); Setup > Backup saves a copy.
      For each version: bump VER, add a PATCH entry and bump the cache name in sw.js. */
-  const VER = '0.3';
+  const VER = '0.4';
   const PATCH = [
+    ['0.4', 'Favorites: star any food, recipe or meal and find it under Favorites when logging. Calorie goal calculator in Setup. Add-food screen sits a little lower.'],
     ['0.3', 'Caliber is now Summit, with a new trail arch logo.'],
     ['0.2.1', 'New Ridgeline logo and app icon.'],
     ['0.2', 'Cook this: log a recipe the way you actually made it, as a dated batch. Six themes (Pine is the new default). Protein, carbs and fat up top. Test key button and clearer search errors.'],
@@ -82,16 +83,17 @@
   const KEY = 'summit';
   const fresh = () => ({
     v: 1,
-    settings: { kcal: 2000, mode: 'pct', pct: { pro: 30, carb: 40, fat: 30 }, g: { pro: 150, carb: 200, fat: 67 }, fib: 28, key: '', theme: 'pine' },
+    settings: { kcal: 2000, mode: 'pct', pct: { pro: 30, carb: 40, fat: 30 }, g: { pro: 150, carb: 200, fat: 67 }, fib: 28, key: '', theme: 'pine', prof: { units: 'us', sex: '', age: '', ft: '', inch: '', cm: '', wt: '', act: 1.375, goal: 'lose', rate: 1 } },
     batches: {},
-    foods: {}, recipes: {}, meals: {}, log: {}
+    foods: {}, recipes: {}, meals: {}, log: {}, favs: {}
   });
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caliber')) || fresh(); } catch (e) { S = fresh(); }
   {
     const f = fresh();
     S.settings = Object.assign(f.settings, S.settings || {});
-    for (const k of ['foods', 'recipes', 'meals', 'batches', 'log']) S[k] = S[k] || {};
+    S.settings.prof = Object.assign(fresh().settings.prof, S.settings.prof || {});
+    for (const k of ['foods', 'recipes', 'meals', 'batches', 'log', 'favs']) S[k] = S[k] || {};
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save. Phone storage may be full.'); } };
 
@@ -163,6 +165,23 @@
   }
   const itemsN = items => items.reduce((a, it) => addN(a, itemN(it)), zeroN());
   const itemLabel = it => { const r = resolve(it.k, it.id); return r ? (r.sv[it.s] || r.sv[0]).l : ''; };
+
+  /* ---------- favorites ---------- */
+  const isFav = (k, id) => !!S.favs[k + ':' + id];
+  function favList() {
+    return Object.keys(S.favs).map(x => { const i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; }).filter(([k, id]) => resolve(k, id)).sort((a, b) => resolve(a[0], a[1]).name.localeCompare(resolve(b[0], b[1]).name));
+  }
+  // star the item open in the picker; an online food is saved to your foods first
+  function toggleSelFav() {
+    const sel = P.sel;
+    if (sel.food && !sel.editEntry) { const f = keepFood(sel.food); P.sel = { k: 'food', id: f.id, s: sel.s, q: sel.q }; }
+    const { k, id } = P.sel;
+    if (!k || !resolve(k, id)) return toast('This item is no longer saved, so it cannot be a favorite.');
+    const key = k + ':' + id, on = !S.favs[key];
+    if (on) S.favs[key] = Date.now(); else delete S.favs[key];
+    save();
+    return on;
+  }
 
   /* ---------- log ---------- */
   const dayLog = d => S.log[d] || { breakfast: [], lunch: [], dinner: [], snacks: [] };
@@ -384,7 +403,7 @@
     P = null; ED = null;
     if (sheetOnClose) { const f = sheetOnClose; sheetOnClose = null; f(); }
   }
-  const shd = (t, back) => `<div class="shd">${back ? `<button class="bk" data-act="${back}" aria-label="Back">‹</button>` : ''}<h3>${t}</h3><button class="xbtn" data-act="close" aria-label="Close">×</button></div>`;
+  const shd = (t, back, extra = '') => `<div class="shd">${back ? `<button class="bk" data-act="${back}" aria-label="Back">‹</button>` : ''}<h3>${t}</h3>${extra}<button class="xbtn" data-act="close" aria-label="Close">×</button></div>`;
   const ICON = {
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     scan: '<svg viewBox="0 0 24 24"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
@@ -458,13 +477,17 @@
   }
 
   function vRecipes() {
-    let h = `<div class="seg">${[['recipes', 'Recipes'], ['meals', 'Meals'], ['foods', 'My foods']].map(([k, l]) => `<button class="${recTab === k ? 'on' : ''}" data-act="recTab" data-k="${k}">${l}</button>`).join('')}</div>`;
+    let h = `<div class="seg">${[['recipes', 'Recipes'], ['meals', 'Meals'], ['foods', 'Foods'], ['favs', '★ Favorites']].map(([k, l]) => `<button class="${recTab === k ? 'on' : ''}" data-act="recTab" data-k="${k}">${l}</button>`).join('')}</div>`;
     if (recTab === 'recipes') {
       h += `<p class="sm mute" style="margin:0 4px 10px">A recipe is your template, like chili or overnight oats. When you make it, tap <b>Cook this</b> and enter what you actually used. That batch is what you log.</p><button class="btn pri full" data-act="newRecipe" style="margin-bottom:12px">+ New recipe</button>`;
       const list = Object.values(S.recipes).sort((a, b) => a.name.localeCompare(b.name));
       h += list.length ? `<div class="card flush">${list.map(r => { const n = resolve('recipe', r.id).n; return `<div class="lrow"><button class="li" data-act="editRecipe" data-id="${r.id}"><div class="grow"><div class="t1">${esc(r.name)}</div><div class="t2">${r.items.length} ingredient${r.items.length === 1 ? '' : 's'} · makes ${fq(r.yields)} · ${fint(n.kcal)} kcal/serv</div></div></button><button class="btn sm cook" data-act="cook" data-id="${r.id}">Cook this</button></div>`; }).join('')}</div>` : '<p class="empty">No recipes yet.</p>';
       const bl = batchList().slice(0, 15);
       if (bl.length) h += `<h2>Batches you've cooked</h2><div class="card flush">${bl.map(b => { const r = resolve('batch', b.id); return `<button class="li" data-act="editBatch" data-id="${b.id}"><div class="grow"><div class="t1">${esc(b.name)}</div><div class="t2">${esc(fdate(b.date))} · makes ${fq(b.yields)}${b.cookedG ? ' · ' + fint(b.cookedG) + ' g cooked' : ''}</div></div><div class="kc">${fint(r.n.kcal)}<small> /serv</small></div></button>`; }).join('')}</div>`;
+    } else if (recTab === 'favs') {
+      h += `<p class="sm mute" style="margin:0 4px 10px">Favorites show up under ★ when you add food to a meal. Search the database or scan barcodes here to build your list ahead of time.</p><button class="btn pri full" data-act="addFavs" style="margin-bottom:12px">+ Add favorites</button>`;
+      const list = favList();
+      h += list.length ? `<div class="card flush">${list.map(([k, id]) => { const r = resolve(k, id), sv = r.sv[r.def] || r.sv[0], n = scaleN(r.n, sv.m); return `<button class="li" data-act="favOpen" data-k="${k}" data-id="${esc(id)}"><div class="grow"><div class="t1">${esc(r.name)}${k !== 'food' ? `<span class="tag">${k === 'recipe' ? 'Recipe' : k === 'batch' ? 'Batch' : 'Meal'}</span>` : ''}</div><div class="t2">${esc(sv.l)}</div></div><div class="kc">${fint(n.kcal)}</div></button>`; }).join('')}</div>` : '<p class="empty">No favorites yet.</p>';
     } else if (recTab === 'meals') {
       h += `<p class="sm mute" style="margin:0 4px 10px">A meal is a group of foods and recipes you often eat together, like your usual breakfast. Log it in one tap. You can also save one from a meal's ••• menu on Today.</p><button class="btn pri full" data-act="newMeal" style="margin-bottom:12px">+ New meal</button>`;
       const list = Object.values(S.meals).sort((a, b) => a.name.localeCompare(b.name));
@@ -487,7 +510,7 @@
     const s = S.settings, g = goals(), tot = (s.pct.pro || 0) + (s.pct.carb || 0) + (s.pct.fat || 0);
     let h = '<h2>Theme</h2><div class="card"><div class="themes">' + THEMES.map(([id, nm, a, b, c]) => `<button class="${(s.theme || 'pine') === id ? 'on' : ''}" data-act="theme" data-k="${id}"><span class="sw"><i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${c}"></i></span>${nm}</button>`).join('') + '</div></div>';
     h += '<h2>Daily goals</h2><div class="card">';
-    h += `<label class="f"><span>Calorie goal (kcal)</span><input inputmode="numeric" data-f="kcal" value="${s.kcal}"></label>`;
+    h += `<label class="f"><span>Calorie goal (kcal)</span><input inputmode="numeric" data-f="kcal" value="${s.kcal}"></label><button class="btn full" data-act="calc" style="margin:-2px 0 14px">Calculate my calorie goal</button>`;
     h += `<div class="seg"><button class="${s.mode === 'pct' ? 'on' : ''}" data-act="mode" data-k="pct">Macros by %</button><button class="${s.mode === 'g' ? 'on' : ''}" data-act="mode" data-k="g">Macros by grams</button></div>`;
     h += '<div class="grid3">' + MAC.map(([k, l]) => `<label class="f"><span>${l} ${s.mode === 'pct' ? '%' : 'g'}</span><input inputmode="decimal" data-f="${s.mode}.${k}" value="${s.mode === 'pct' ? s.pct[k] : s.g[k]}"></label>`).join('') + '</div>';
     if (s.mode === 'pct') h += `<p class="hint ${tot !== 100 ? 'warn' : ''}" id="pctHint">${tot !== 100 ? `Adds up to ${tot}%. Aim for 100%.` : `That's ${r0(g.pro)} g protein, ${r0(g.carb)} g carbs and ${r0(g.fat)} g fat.`}</p>`;
@@ -500,14 +523,55 @@
     return h;
   }
 
+  /* ---------- calorie goal calculator (Mifflin-St Jeor) ---------- */
+  const ACT = [[1.2, 'Sedentary', 'Desk job, little exercise'], [1.375, 'Lightly active', 'Light exercise 1 to 3 days a week'], [1.55, 'Moderately active', 'Exercise 3 to 5 days a week'], [1.725, 'Very active', 'Hard exercise 6 to 7 days a week'], [1.9, 'Extra active', 'Physical job plus hard training']];
+  const RATES = { us: [0.25, 0.5, 1, 1.5, 2], metric: [0.1, 0.25, 0.5, 0.75, 1] };
+  function calcResult() {
+    const p = S.settings.prof, us = p.units === 'us';
+    const kg = us ? num(p.wt) * 0.45359237 : num(p.wt);
+    const cm = us ? (num(p.ft) * 12 + num(p.inch)) * 2.54 : num(p.cm);
+    const age = num(p.age);
+    if (!p.sex || !(kg > 0) || !(cm > 0) || !(age > 0)) return null;
+    const bmr = 10 * kg + 6.25 * cm - 5 * age + (p.sex === 'm' ? 5 : -161);
+    const tdee = bmr * num(p.act || 1.2);
+    const perDay = p.goal === 'maintain' ? 0 : (num(p.rate) * (us ? 3500 : 7700)) / 7;
+    const goal = Math.round((tdee + (p.goal === 'gain' ? perDay : -perDay)) / 10) * 10;
+    const floor = p.sex === 'm' ? 1500 : 1200;
+    return { bmr, tdee, goal, perDay, floor };
+  }
+  function vCalc() {
+    const p = S.settings.prof, us = p.units === 'us', sel = (f, v, cur) => `${cur == v ? ' selected' : ''}`;
+    let h = shd('Calorie goal calculator');
+    h += `<div class="seg"><button class="${us ? 'on' : ''}" data-act="cUnits" data-k="us">lb / ft</button><button class="${!us ? 'on' : ''}" data-act="cUnits" data-k="metric">kg / cm</button></div>`;
+    h += `<div class="card"><div class="fgrid"><label class="f"><span>Sex</span><select data-cf="sex"><option value=""${sel('', '', p.sex)}>Choose</option><option value="m"${sel('', 'm', p.sex)}>Male</option><option value="f"${sel('', 'f', p.sex)}>Female</option></select></label><label class="f"><span>Age</span><input inputmode="numeric" data-cf="age" value="${esc(p.age)}"></label></div>`;
+    h += us ? `<label class="f"><span>Height</span><div class="ht"><input inputmode="numeric" data-cf="ft" value="${esc(p.ft)}" placeholder="ft"><input inputmode="decimal" data-cf="inch" value="${esc(p.inch)}" placeholder="in"></div></label>` : `<label class="f"><span>Height (cm)</span><input inputmode="decimal" data-cf="cm" value="${esc(p.cm)}"></label>`;
+    h += `<label class="f"><span>Current weight (${us ? 'lb' : 'kg'})</span><input inputmode="decimal" data-cf="wt" value="${esc(p.wt)}"></label>`;
+    h += `<label class="f"><span>Activity level</span><select data-cf="act">${ACT.map(([v, l, d]) => `<option value="${v}"${num(p.act) === v ? ' selected' : ''}>${l}: ${d.toLowerCase()}</option>`).join('')}</select></label></div>`;
+    h += `<h2>Your goal</h2><div class="card"><div class="seg">${[['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']].map(([k, l]) => `<button class="${p.goal === k ? 'on' : ''}" data-act="cGoal" data-k="${k}">${l}</button>`).join('')}</div>`;
+    if (p.goal !== 'maintain') h += `<label class="f"><span>How fast</span><select data-cf="rate">${RATES[p.units].map(v => `<option value="${v}"${num(p.rate) === v ? ' selected' : ''}>${v} ${us ? 'lb' : 'kg'} per week</option>`).join('')}</select></label>`;
+    h += `<div id="calcRes">${calcResHtml()}</div></div>`;
+    h += '<p class="hint">Uses the Mifflin-St Jeor formula, the same one Cronometer and most dietitians start from. It is an estimate: check your weight trend after 2 to 3 weeks and adjust by 100 to 200 kcal if needed.</p>';
+    return h;
+  }
+  function calcResHtml() {
+    const r = calcResult(), p = S.settings.prof, us = p.units === 'us';
+    if (!r) return '<p class="empty">Fill in sex, age, height and weight to see your numbers.</p>';
+    let h = `<div class="res"><div><b>${fint(r.bmr)}</b><span>at rest (BMR)</span></div><div><b>${fint(r.tdee)}</b><span>to maintain</span></div><div class="hi"><b>${fint(r.goal)}</b><span>daily goal</span></div></div>`;
+    if (p.goal !== 'maintain') h += `<p class="sm mute">${p.goal === 'lose' ? 'Eating' : 'Adding'} about ${fint(r.perDay)} kcal ${p.goal === 'lose' ? 'below' : 'above'} maintenance a day to ${p.goal} ${p.rate} ${us ? 'lb' : 'kg'} a week.</p>`;
+    if (r.goal < r.floor) h += `<p class="sm warn">That is below ${fint(r.floor)} kcal, which is hard to get enough nutrients on. Consider a slower rate.</p>`;
+    h += `<button class="btn pri full" data-act="calcUse" data-v="${r.goal}" style="margin-top:6px">Use ${fint(r.goal)} kcal as my goal</button>`;
+    return h;
+  }
+
   /* ---------- food picker (log a food, or pick an ingredient) ---------- */
   // P: { mode:'log'|'pick', slot, allow:[kinds], onPick(item), view, q, tab, results, sel, ... }
   let P = null;
   function openPicker(o) {
     P = Object.assign({ view: 'list', q: '', tab: o.mode === 'log' ? 'recent' : 'foods', results: null, busy: false, err: '' }, o);
+    if (P.tab === 'recent') { const r = recents(P.slot); if (!r.mine.length && !r.other.length && favList().length) P.tab = 'favs'; }
     renderPicker();
   }
-  function pickerTitle() { return P.mode === 'log' ? 'Add to ' + SLN[P.slot] : P.title || 'Add item'; }
+  function pickerTitle() { return P.mode === 'log' ? 'Add to ' + SLN[P.slot] : P.mode === 'fav' ? 'Add favorites' : P.title || 'Add item'; }
   function renderPicker(keepFocus) {
     if (!P) return;
     loadDB();
@@ -534,7 +598,7 @@
     const r = resolve(k, id);
     if (!r) return '';
     const sv = r.sv[r.def] || r.sv[0], n = scaleN(r.n, sv.m);
-    return `<button class="li" data-act="pickLocal" data-k="${k}" data-id="${esc(id)}"><div class="grow"><div class="t1">${esc(r.name)}${k !== 'food' ? `<span class="tag">${k === 'recipe' ? 'Recipe' : k === 'batch' ? 'Batch' : 'Meal'}</span>` : ''}</div><div class="t2">${extra || (r.sub && k === 'food' ? esc(r.sub) + ' · ' : '') + esc(sv.l)}</div></div><div class="kc">${fint(n.kcal)}</div></button>`;
+    return `<button class="li" data-act="pickLocal" data-k="${k}" data-id="${esc(id)}"><div class="grow"><div class="t1">${esc(r.name)}${isFav(k, id) ? '<span class="fv">★</span>' : ''}${k !== 'food' ? `<span class="tag">${k === 'recipe' ? 'Recipe' : k === 'batch' ? 'Batch' : 'Meal'}</span>` : ''}</div><div class="t2">${extra || (r.sub && k === 'food' ? esc(r.sub) + ' · ' : '') + esc(sv.l)}</div></div><div class="kc">${fint(n.kcal)}</div></button>`;
   }
   function pickBody() {
     const q = P.q.trim().toLowerCase();
@@ -556,9 +620,12 @@
       } else h += '<p class="empty">Keep typing to search...</p>';
       return h;
     }
-    const tabs = P.mode === 'log' ? [['recent', 'Recent'], ['foods', 'Foods'], ['recipes', 'Recipes'], ['meals', 'Meals']] : [['foods', 'Foods'], ...(allow('recipe') ? [['recipes', 'Recipes']] : [])];
+    const tabs = P.mode === 'log' ? [['recent', 'Recent'], ['favs', '★'], ['foods', 'Foods'], ['recipes', 'Recipes'], ['meals', 'Meals']] : P.mode === 'fav' ? [['favs', '★ Favorites'], ['foods', 'Foods'], ['recipes', 'Recipes'], ['meals', 'Meals']] : [['favs', '★'], ['foods', 'Foods'], ...(allow('recipe') ? [['recipes', 'Recipes']] : [])];
     h += `<div class="seg">${tabs.map(([k, l]) => `<button class="${P.tab === k ? 'on' : ''}" data-act="ptab" data-k="${k}">${l}</button>`).join('')}</div>`;
-    if (P.tab === 'recent') {
+    if (P.tab === 'favs') {
+      const list = favList().filter(([k]) => allow(k));
+      h += list.length ? `<div class="card flush">${list.map(([k, id]) => pickRow(k, id)).join('')}</div>` : `<p class="empty">No favorites yet. ${P.mode === 'fav' ? 'Search above or pick from your foods, then tap ★ Add to favorites.' : 'Tap the ☆ next to any food to save it here.'}</p>`;
+    } else if (P.tab === 'recent') {
       const { mine, other } = recents(P.slot);
       const row = e => pickRow(e.k, e.ref, `${esc(fq(e.q) + ' × ' + e.sl)}`).replace('data-act="pickLocal"', `data-act="pickLocal" data-s="${e.s}" data-q="${e.q}"`);
       if (!mine.length && !other.length) h += '<p class="empty">Nothing logged yet. Search above, scan a barcode, or create a food.</p>';
@@ -611,12 +678,15 @@
   }
   function vItem() {
     const r = selInfo(), sel = P.sel, sv = r.sv[sel.s] || r.sv[0], n = scaleN(r.n, sv.m * num(sel.q));
-    const verb = sel.editEntry ? 'Save' : P.mode === 'log' ? 'Add to ' + SLN[P.slot] : P.pickVerb || 'Add';
-    let h = shd(esc(r.name), sel.editEntry ? '' : 'pBack');
+    const fk = sel.food ? null : sel.k, fid = sel.food ? null : sel.id, fav = fk && isFav(fk, fid);
+    const verb = sel.editEntry ? 'Save' : P.mode === 'log' ? 'Add to ' + SLN[P.slot] : P.mode === 'fav' ? (fav ? 'Remove from favorites' : '★ Add to favorites') : P.pickVerb || 'Add';
+    const star = P.mode === 'fav' || (sel.food && sel.editEntry) ? '' : `<button class="star${fav ? ' on' : ''}" data-act="fav" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${!!fav}">${fav ? '★' : '☆'}</button>`;
+    let h = shd(esc(r.name), sel.editEntry ? '' : 'pBack', star);
     if (r.sub) h += `<p class="sm mute" style="margin:0 0 10px">${esc(r.sub)}</p>`;
     h += `<div class="qty"><label class="f"><span>Amount</span><input inputmode="decimal" id="iq" data-f="iq" value="${esc(sel.q)}"></label><label class="f"><span>Serving</span><select data-f="is">${r.sv.map((x, i) => `<option value="${i}"${i === (sel.s || 0) ? ' selected' : ''}>${esc(x.l)}</option>`).join('')}</select></label></div>`;
     h += `<div id="itemN">${itemNHtml(n)}</div>`;
     h += `<button class="btn pri full" data-act="itemGo" style="margin:4px 0 10px">${esc(verb)}</button>`;
+    if (P.mode === 'fav') h = h.replace('<div class="qty">', '<div class="qty" style="display:none">').replace('<div id="itemN">', `<p class="sm mute" style="margin:0 0 4px">Per ${esc(sv.l)}</p><div id="itemN">`);
     if (sel.editEntry) h += `<div class="grid2"><button class="btn" data-act="moveEntry">Move to another meal</button><button class="btn danger" data-act="delEntry">Remove</button></div>`;
     h += `<details style="margin-top:12px"><summary class="sm mute">All nutrients for this amount</summary><div id="itemTable">${nutTable(n)}</div></details>`;
     return h;
@@ -628,6 +698,12 @@
     $('#itemTable').innerHTML = nutTable(n);
   }
   function itemGo() {
+    if (P.mode === 'fav') {
+      const on = toggleSelFav();
+      const nm = selInfo()?.name || 'item';
+      P.view = 'list'; P.sel = null; renderPicker();
+      return toast(on ? '★ ' + nm + ' added to favorites' : 'Removed ' + nm + ' from favorites');
+    }
     const sel = P.sel, q = num(sel.q);
     if (!(q > 0)) return toast('Enter an amount above 0.');
     let k = sel.k, id = sel.id;
@@ -921,6 +997,9 @@
       setTimeout(() => { const i = $('#pq'); if (i && P?.q) i.focus(); }, 50);
     },
     itemGo: () => itemGo(),
+    fav: () => { const on = toggleSelFav(); if (on === undefined) return; const sc = $('#sheet').scrollTop; renderPicker(); $('#sheet').scrollTop = sc; toast(on ? '★ Added to favorites' : 'Removed from favorites'); },
+    addFavs: () => { sheetOnClose = () => render(); openPicker({ mode: 'fav', tab: 'foods' }); },
+    favOpen: b => { sheetOnClose = () => render(); openPicker({ mode: 'fav', tab: 'favs' }); openItem({ k: b.dataset.k, id: b.dataset.id, s: 0, q: 1 }); },
     scan: () => { P.view = 'scan'; renderPicker(); startScan(); },
     manCode: () => { const c = $('#manCode').value; if (c.trim()) { scanBusy = true; gotCode(c); } },
     newFoodP: () => { P.view = 'food'; P.form = { name: P.q.trim() ? P.q.trim().replace(/^./, c => c.toUpperCase()) : '' }; renderPicker(); },
@@ -1012,6 +1091,16 @@
     mode: b => { S.settings.mode = b.dataset.k; save(); render(); },
     theme: b => { S.settings.theme = b.dataset.k; save(); applyTheme(); render(); },
     testKey: () => testKey(),
+    calc: () => { sheet(vCalc(), true); sheetOnClose = () => render(); },
+    cUnits: b => {
+      const p = S.settings.prof, to = b.dataset.k;
+      if (p.units === to) return;
+      if (to === 'metric') { if (p.wt) p.wt = r1(num(p.wt) * 0.45359237); if (p.ft || p.inch) p.cm = r0((num(p.ft) * 12 + num(p.inch)) * 2.54); p.rate = 0.5; }
+      else { if (p.wt) p.wt = r0(num(p.wt) / 0.45359237); if (p.cm) { const t = num(p.cm) / 2.54; p.ft = Math.floor(t / 12); p.inch = r0(t - p.ft * 12); } p.rate = 1; }
+      p.units = to; save(); sheet(vCalc(), true);
+    },
+    cGoal: b => { S.settings.prof.goal = b.dataset.k; save(); sheet(vCalc(), true); },
+    calcUse: b => { S.settings.kcal = +b.dataset.v; save(); closeSheet(); toast('Calorie goal set to ' + fint(S.settings.kcal) + ' kcal. Set your macros below.'); },
     backup: () => {
       const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1037,6 +1126,7 @@
 
   document.addEventListener('input', ev => {
     const el = ev.target, k = el.dataset.f;
+    if (el.dataset.cf && el.tagName !== 'SELECT') { S.settings.prof[el.dataset.cf] = el.value.trim(); save(); const r = $('#calcRes'); if (r) r.innerHTML = calcResHtml(); return; }
     if (!k) return;
     const s = S.settings;
     if (k === 'pq') { P.q = el.value; P.db = P.q.trim() ? searchDB(P.q) : null; P.dbMore = false; queueSearch(); renderPicker(true); return; }
@@ -1068,6 +1158,7 @@
   });
   document.addEventListener('change', ev => {
     const el = ev.target;
+    if (el.dataset.cf && el.tagName === 'SELECT') { S.settings.prof[el.dataset.cf] = el.value; save(); const r = $('#calcRes'); if (r) r.innerHTML = calcResHtml(); }
     if (el.dataset.f === 'is') { P.sel.s = +el.value; refreshItem(); }
     if (el.dataset.f === 'edUpd' && ED) ED.upd = el.checked;
   });
